@@ -1,54 +1,57 @@
-#!/usr/bin/env python3
-"""Your Dog's One-Line Yelp Review of Living With You — make.fun entry.
+"""Your Dog's One-Line Yelp Review of Living With You.
 
-Writes one short, funny Yelp review written by a dog about living with its
-owner — one exact household detail (the snoring, and the pillow), with the
-star rating as part of the joke.
+Writes one line -- a Yelp-style review from the dog's point of view --
+to /output/entry.txt and prints it with its gate numbers.
 
-Why this line: the joke lands in the first clause (snores so loud the windows
-shake), the dog's reasoning is pure territory logic (he blamed me, so his
-pillow is mine now), and the 5 stars contradict the complaint on purpose:
-the dog is not rating the snoring, it is rating the pillow it won. That
-contradiction IS the punchline.
+Gate (RULES.txt): /output/entry.txt must be UTF-8 text of 1 to 199
+characters, not only white space.
 """
 
 import os
+import sys
 
 REVIEW = (
-    "He snores so loud the windows shake, then tells guests I am the noisy "
-    "one \u2014 5 stars, his pillow is mine now."
+    "He snores so loud the windows shake, then tells guests I am the "
+    "noisy one \u2014 5 stars, his pillow is mine now."
 )
 
+OUTPUT_PATH = "/output/entry.txt"
 
-def validate(text: str) -> tuple[int, int]:
-    """Check the entry against the bounty gate; raise ValueError if it fails.
 
-    Explicit checks (not asserts) so the gate still holds when the entry
-    runs under `python -O`, where asserts are stripped.
+def validate(line):
+    """Check the review against the gate; raise ValueError on failure.
+
+    Explicit ValueError (not bare asserts) so the gate still holds when
+    the entry runs under ``python -O``, where asserts are stripped.
     """
-    lines = text.splitlines()
-    if len(lines) != 1:
-        raise ValueError("entry must be exactly one line")
-    if not 1 <= len(text) <= 199:
-        raise ValueError("entry must be 1-199 characters")
-    if not text.strip():
-        raise ValueError("entry must not be only whitespace")
-    if any(ord(ch) < 32 and ch not in "\t" for ch in text):
-        raise ValueError("entry must not contain control characters")
-    return len(lines), len(text)
+    if not line.strip():
+        raise ValueError("review must not be blank")
+    if "\n" in line or "\r" in line:
+        raise ValueError("review must be exactly one line")
+    if not 1 <= len(line) <= 199:
+        raise ValueError("review must be 1-199 characters")
+    # Control characters (other than the line breaks already rejected
+    # above) must not sneak into the entry text.
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in line):
+        raise ValueError("review must not contain control characters")
 
 
-def main() -> None:
-    text = REVIEW.strip()
-    lines, chars = validate(text)
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8") as f:
-        f.write(text + "\n")
-    # Echo the entry plus its gate numbers so a run's stdout alone proves
-    # the entry is one line of 1-199 non-blank characters.
-    print(text)
-    print(f"[gate] lines={lines} chars={chars} valid=True")
+def main():
+    # Normalise whitespace first: collapse any accidental runs of
+    # whitespace so the gate measures the line as written, then validate.
+    line = " ".join(REVIEW.split())
+
+    validate(line)
+
+    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
+    with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
+        f.write(line)
+
+    lines = line.count("\n") + 1
+    print(line)
+    print(f"[gate] lines={lines} chars={len(line)} valid=True")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
